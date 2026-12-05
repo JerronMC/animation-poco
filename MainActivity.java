@@ -2,6 +2,7 @@ package com.animationpoco.app;
 
 import android.app.Activity;
 import android.content.ComponentName;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Outline;
@@ -28,6 +29,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import rikka.shizuku.Shizuku;
+
 public class MainActivity extends Activity {
     static final int YEL = 0xFFFFE11A, BG = 0xFF0B0B0D, CARD = 0xFF17171B, CARD2 = 0xFF24242A;
     static final int TXT = 0xFFF2F2F4, SUB = 0xFF9B9BA5, OK = 0xFF3DDC84, BAD = 0xFFFF5A5F;
@@ -39,7 +42,11 @@ public class MainActivity extends Activity {
     private final TextView[] navBtn = new TextView[3];
     private final List<Row> rows = new ArrayList<>();
     private final PositionPad[] pads = new PositionPad[2]; // 0 open, 1 close
-    private int rootState = 0; // 0 unknown, 1 yes, -1 no
+    private int rootState = -1; // Shizuku: -1 not running, 0 no permission, 1 ready
+    private final Shizuku.OnRequestPermissionResultListener permL = (rc, gr) -> runOnUiThread(() -> {
+        refreshStatus();
+        if (gr == PackageManager.PERMISSION_GRANTED) toggle(true);
+    });
     private boolean busy, binding;
     private float d;
 
@@ -280,7 +287,7 @@ public class MainActivity extends Activity {
         LinearLayout mt = new LinearLayout(this);
         mt.setOrientation(LinearLayout.VERTICAL);
         mt.addView(tv("Enable Zoom Animation", 17, TXT, true));
-        mt.addView(tv("Needs root. Turns itself on, no manual steps.", 12, SUB, false));
+        mt.addView(tv("Needs Shizuku (no root). Turns itself on.", 12, SUB, false));
         mr.addView(mt, new LinearLayout.LayoutParams(0, -2, 1f));
         swEnable = new Switch(this);
         style(swEnable);
@@ -301,6 +308,12 @@ public class MainActivity extends Activity {
         swReplace.setChecked(cfg.sp.getBoolean("parallel", false));
         rr.addView(swReplace);
         master.addView(rr, rrl);
+        TextView acc = chip("Open Accessibility settings");
+        acc.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        LinearLayout.LayoutParams accl = new LinearLayout.LayoutParams(-1, -2);
+        accl.topMargin = dp(14);
+        master.addView(acc, accl);
+        master.addView(tv("Without Shizuku you can turn the service on here by hand.", 12, SUB, false));
         col.addView(master);
 
         // navigation mode + presets
@@ -364,7 +377,7 @@ public class MainActivity extends Activity {
         buildDirCard(true, col);
         buildDirCard(false, col);
 
-        TextView foot = tv("No system files are changed, so there is no bootloop risk. "
+        TextView foot = tv("No root and no system files are changed, so there is no bootloop risk. "
                 + "Turn the switch off to restore everything.", 12, SUB, false);
         foot.setGravity(Gravity.CENTER);
         col.addView(foot);
@@ -378,23 +391,21 @@ public class MainActivity extends Activity {
             if (!binding && swEnable.isChecked()) toggle(true);
         });
 
+        Shizuku.addRequestPermissionResultListener(permL);
         refreshNav();
         loadAll();
+    }
+
+    @Override
+    protected void onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(permL);
+        super.onDestroy();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refreshStatus();
-        if (rootState == 0) {
-            new Thread(() -> {
-                final boolean r = RootShell.hasRoot();
-                runOnUiThread(() -> {
-                    rootState = r ? 1 : -1;
-                    refreshStatus();
-                });
-            }).start();
-        }
     }
 
     private boolean isPoco() {
@@ -423,7 +434,8 @@ public class MainActivity extends Activity {
     }
 
     private void refreshStatus() {
-        setStatus(stRoot, rootState == 0 ? "Root…" : rootState > 0 ? "Root OK" : "No root", rootState);
+        rootState = ShizukuShell.state();
+        setStatus(stRoot, rootState > 0 ? "Shizuku OK" : rootState == 0 ? "Shizuku: allow" : "Shizuku off", rootState);
         boolean on = serviceOn();
         setStatus(stSvc, on ? "Active" : "Off", on ? 1 : 0);
         setStatus(stNav, cfg.mode(this) == 1 ? "Gesture" : "3-Button", 1);
@@ -435,9 +447,9 @@ public class MainActivity extends Activity {
         swEnable.setEnabled(poco);
         warn.setVisibility(poco ? View.GONE : View.VISIBLE);
         if (!poco) warn.setText("This device is not Xiaomi or Poco. Animation Poco is made for Poco only.");
-        else if (rootState < 0) {
+        else if (rootState < 0 && !on) {
             warn.setVisibility(View.VISIBLE);
-            warn.setText("Root access was not granted. Grant it in your root manager and reopen the app.");
+            warn.setText("Start Shizuku first (open the Shizuku app and tap Start), then turn this on.");
         }
     }
 
@@ -452,14 +464,26 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- root actions
     private void toggle(final boolean on) {
         if (busy) return;
+        int st = ShizukuShell.state();
+        if (st < 0) {
+            Toast.makeText(this, on ? "Start Shizuku first" : "Turn it off in Accessibility settings",
+                    Toast.LENGTH_LONG).show();
+            Intent li = getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api");
+            startActivity(li != null ? li : new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            refreshStatus();
+            return;
+        }
+        if (st == 0) {
+            Shizuku.requestPermission(1);
+            refreshStatus();
+            return;
+        }
         busy = true;
         final boolean replace = !swReplace.isChecked();
         new Thread(() -> {
-            boolean ok = RootShell.hasRoot();
+            boolean ok = true;
             String msg = null;
-            if (!ok) {
-                msg = "Root access required";
-            } else {
+            {
                 try {
                     apply(on, replace);
                 } catch (Exception e) {
@@ -469,7 +493,6 @@ public class MainActivity extends Activity {
             final String m = msg;
             final boolean r = ok;
             runOnUiThread(() -> {
-                rootState = r ? 1 : -1;
                 busy = false;
                 if (m != null) Toast.makeText(this, m, Toast.LENGTH_LONG).show();
                 refreshStatus();
@@ -499,7 +522,7 @@ public class MainActivity extends Activity {
         }
         if (on) cmd.append(" ; settings put secure accessibility_enabled 1");
         cmd.append(" ; ").append(animCmd(on && replace));
-        RootShell.run(cmd.toString());
+        ShizukuShell.run(cmd.toString());
     }
 
     private String animCmd(boolean off) {

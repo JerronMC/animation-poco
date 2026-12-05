@@ -1,6 +1,6 @@
 # Animation Poco
 
-Zoom open/close animation for Xiaomi Poco phones that do not have it yet. Root required.
+Zoom open/close animation for Xiaomi Poco phones that do not have it yet. No root. Uses Shizuku.
 
 ## Build the APK with GitHub
 1. Create a new GitHub repository.
@@ -12,10 +12,9 @@ Zoom open/close animation for Xiaomi Poco phones that do not have it yet. Root r
 5. Unzip, install `Animation-Poco.apk` on the Poco phone.
 
 ## Use
-Open the app, grant root, turn on "Enable Zoom Animation". Tune Open and Close, tap Preview.
+Install Shizuku and start it (Wireless debugging method, no PC needed on Android 11+). Open the app, allow Shizuku, turn on "Enable Zoom Animation". Tune Open and Close, tap Preview.
+No Shizuku? Use "Open Accessibility settings" and turn on Animation Poco by hand.
 
 ## How it works
-- Root is only used to switch the accessibility service on and to turn the stock window animation off (unless Parallel Animation is on).
-  Nothing in /system is touched, so there is no bootloop risk. Switching off restores everything.
+- Shizuku is only used to switch the accessibility service on and to turn the stock window animation off (unless Parallel Animation is on). Nothing in /system is touched, so there is no bootloop risk. Switching off restores everything.
 - The service only listens for window changes and draws a short overlay, so battery use is tiny.
-- Shizuku is not needed.
