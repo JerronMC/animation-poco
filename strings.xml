@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Animation Poco</string>
-    <string name="svc_desc">Plays the zoom animation when apps open from and close to the home screen.</string>
+    <string name="svc_desc">Plays the zoom animation when apps open from and close to the home screen. It reads the tapped icon position and takes short screenshots kept only in memory. Nothing is saved or sent anywhere.</string>
 </resources>

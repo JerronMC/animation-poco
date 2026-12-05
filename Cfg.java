@@ -62,6 +62,10 @@ final class Cfg {
         e.apply();
     }
 
+    boolean smart() {
+        return sp.getBoolean("smart", true);
+    }
+
     int navPref() {
         return sp.getInt("nav", NAV_AUTO);
     }

@@ -5,6 +5,8 @@ import android.content.ComponentName;
 import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -308,6 +310,22 @@ public class MainActivity extends Activity {
         swReplace.setChecked(cfg.sp.getBoolean("parallel", false));
         rr.addView(swReplace);
         master.addView(rr, rrl);
+        LinearLayout sm = new LinearLayout(this);
+        sm.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout smt = new LinearLayout(this);
+        smt.setOrientation(LinearLayout.VERTICAL);
+        smt.addView(tv("Smart origin", 15, TXT, false));
+        smt.addView(tv("On: zoom from the icon you tap. Off: use Horizontal/Vertical.", 12, SUB, false));
+        sm.addView(smt, new LinearLayout.LayoutParams(0, -2, 1f));
+        Switch swSmart = new Switch(this);
+        style(swSmart);
+        swSmart.setChecked(cfg.smart());
+        swSmart.setOnCheckedChangeListener((v, on) -> cfg.sp.edit().putBoolean("smart", on).apply());
+        sm.addView(swSmart);
+        LinearLayout.LayoutParams sml = new LinearLayout.LayoutParams(-1, -2);
+        sml.topMargin = dp(14);
+        master.addView(sm, sml);
+
         TextView acc = chip("Open Accessibility settings");
         acc.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         LinearLayout.LayoutParams accl = new LinearLayout.LayoutParams(-1, -2);
@@ -553,8 +571,10 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- preview
     private void preview(boolean open) {
         float[] v = cfg.all(open, cfg.mode(this));
-        final ZoomCardView z = new ZoomCardView(this, getApplicationInfo().loadIcon(getPackageManager()), true);
+        Bitmap shot = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(shot));
+        final ZoomCardView z = new ZoomCardView(this, null, shot, null, true);
         root.addView(z, new FrameLayout.LayoutParams(-1, -1));
-        z.play(v, root.getWidth(), root.getHeight(), () -> root.removeView(z));
+        z.play(open, v, root.getWidth() * v[1] / 100f, root.getHeight() * v[2] / 100f, () -> root.removeView(z));
     }
 }
